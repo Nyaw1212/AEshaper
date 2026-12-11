@@ -1,0 +1,17 @@
+# AE project binaries, footage, caches, and local outputs
+*.aep
+*.aepx
+*.aep.autosave
+*.mp4
+*.mov
+*.avi
+*.wav
+*.psd
+*.png
+*.jpg
+*.jpeg
+*.exr
+*.zip
+*.log
+.DS_Store
+Thumbs.db
