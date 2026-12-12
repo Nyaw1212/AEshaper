@@ -147,5 +147,19 @@ remove.onClick=function(){run(function(l){var m=mask(l);if(m&&confirm("Remove AE
 }
 maskUI();
 
+function photoMotionUI(){
+var p=page("Photo motion");p.add("statictext",undefined,"Select one or more photo layers in the active comp.");
+var dir=p.add("dropdownlist",undefined,["Right to left","Left to right","Bottom to top","Top to bottom"]);dir.selection=0;
+function field(n,v){var g=p.add("group");g.add("statictext",undefined,n);var e=g.add("edittext",undefined,v);e.characters=8;return e;}
+var speed=field("Speed (px/sec)","15"),duration=field("Duration (sec)","10"),variation=field("Speed difference (%)","0"),zoom=field("Zoom increase (%)","0");
+var ease=p.add("checkbox",undefined,"Easy ease (otherwise linear)");
+var go=p.add("button",undefined,"Generate motion at playhead");
+var status=p.add("statictext",undefined,"Existing animated properties are protected.");status.characters=48;
+function n(e,min,max){var v=Number(e.text);if(e.text===""||!isFinite(v)||v<min||v>max)throw Error("Invalid value: "+e.text);return v;}
+function key(prop,a,b,v0,v1){prop.setValueAtTime(a,v0);prop.setValueAtTime(b,v1);var k1=prop.nearestKeyIndex(a),k2=prop.nearestKeyIndex(b);var type=ease.value?KeyframeInterpolationType.BEZIER:KeyframeInterpolationType.LINEAR;prop.setInterpolationTypeAtKey(k1,type,type);prop.setInterpolationTypeAtKey(k2,type,type);if(prop.isSpatial){prop.setSpatialAutoBezierAtKey(k1,false);prop.setSpatialAutoBezierAtKey(k2,false);var z=v0.length===3?[0,0,0]:[0,0];prop.setSpatialTangentsAtKey(k1,z,z);prop.setSpatialTangentsAtKey(k2,z,z);}if(ease.value){var count=prop.isSpatial?1:v0.length,arr=[];for(var i=0;i<count;i++)arr.push(new KeyframeEase(0,33.333));prop.setTemporalEaseAtKey(k1,arr,arr);prop.setTemporalEaseAtKey(k2,arr,arr);}}
+go.onClick=function(){try{var c=app.project.activeItem;if(!(c instanceof CompItem)||!c.selectedLayers.length)throw Error("Select photo layers in a composition.");var a=c.time,d=n(duration,.01,3600),b=a+d,v=n(speed,0,5000),diff=n(variation,0,100)/100,z=n(zoom,0,300)/100,ls=c.selectedLayers,plan=[];if(b>c.duration)throw Error("Motion exceeds composition duration.");for(var i=0;i<ls.length;i++){var l=ls[i],tr=l.property("ADBE Transform Group"),pos=tr&&tr.property("ADBE Position"),sc=tr&&tr.property("ADBE Scale");if(!(l instanceof AVLayer)||l.nullLayer||!l.hasVideo||l.locked||!pos||pos.dimensionsSeparated||pos.numKeys||pos.expressionEnabled||(z>0&&(!sc||sc.numKeys||sc.expressionEnabled)))throw Error("Unsupported or already animated layer: "+l.name);if(a<l.inPoint||b>l.outPoint+.00001)throw Error("Motion exceeds layer duration: "+l.name);var p0=pos.valueAtTime(a,false),p1=p0.slice(0),dist=v*d*(1-diff*(ls.length>1?i/(ls.length-1):0)),idx=dir.selection.index;p1[idx<2?0:1]+=dist*(idx===0||idx===3?-1:1);var s0=sc.valueAtTime(a,false),s1=[];for(var j=0;j<s0.length;j++)s1.push(s0[j]*(1+z));plan.push([pos,p0,p1,sc,s0,s1]);}app.beginUndoGroup("AEshaper photo motion");try{for(var i=0;i<plan.length;i++){var q=plan[i];key(q[0],a,b,q[1],q[2]);if(z>0)key(q[3],a,b,q[4],q[5]);}}finally{app.endUndoGroup();}status.text="Generated motion for "+plan.length+" layer(s). Press U.";}catch(e){alert(e.toString());}};
+}
+photoMotionUI();
+
 shell.layout.layout(true);shell.onResizing=shell.onResize=function(){this.layout.resize();};if(shell instanceof Window){shell.center();shell.show();}
 })(this);
