@@ -120,5 +120,30 @@ read.onClick=function(){try{var c=comp(),l=selected(c),q=ctrl(l),st=root(l).prop
 }
 outlineUI();
 
+function maskUI(){
+var p=page("Mask");p.add("statictext",undefined,"Select a layer, then apply or read mask.");
+var mode=p.add("dropdownlist",undefined,["Ellipse","Rectangle","Rounded rectangle"]);mode.selection=0;
+function field(n,v){var g=p.add("group");g.add("statictext",undefined,n);var e=g.add("edittext",undefined,v);e.characters=7;return e;}
+var w=field("Width (%)","85"),h=field("Height (%)","85"),x=field("Offset X (px)","0"),y=field("Offset Y (px)","0"),fx=field("Feather X (px)","35"),fy=field("Feather Y (px)","35"),exp=field("Expansion (px)","0"),rot=field("Rotation (deg)","0"),op=field("Opacity (%)","100"),round=field("Corner radius (px)","30");
+var inv=p.add("checkbox",undefined,"Invert mask"),apply=p.add("button",undefined,"Apply / update mask"),read=p.add("button",undefined,"Read selected mask"),reset=p.add("button",undefined,"Reset controls"),remove=p.add("button",undefined,"Remove AEshaper mask");
+var fields=[w,h,x,y,fx,fy,exp,rot,op,round],defaults=[85,85,0,0,35,35,0,0,100,30];
+function layer(){var c=app.project.activeItem;if(!(c instanceof CompItem)||c.selectedLayers.length!==1)throw Error("Select exactly one layer in a composition.");var l=c.selectedLayers[0];if(!l.property("ADBE Mask Parade"))throw Error("Layer does not support masks.");return l;}
+function mask(l){return l.property("ADBE Mask Parade").property("AEshaper Soft Mask");}
+function vals(){var a=[];for(var i=0;i<fields.length;i++){var v=Number(fields[i].text);if(fields[i].text===""||!isFinite(v))throw Error("Invalid mask value.");a.push(v);}if(a[0]<=0||a[1]<=0||a[4]<0||a[5]<0||a[8]<0||a[8]>100||a[9]<0)throw Error("Check size, feather, opacity and corner radius.");return a;}
+function set(p,v,t){if(p.expressionEnabled)throw Error("Mask property has an expression; remove it before editing.");if(p.numKeys)p.setValueAtTime(t,v);else p.setValue(v);}
+function shape(l,a,t){var b=l.sourceRectAtTime(t,false),cx=b.left+b.width/2+a[2],cy=b.top+b.height/2+a[3],u=b.width*a[0]/200,v=b.height*a[1]/200;if(!(u>0&&v>0))throw Error("Layer has empty bounds.");var pts=[],ins=[],outs=[],k=.5522847498,r=Math.min(a[9],u,v);
+function point(px,py,ix,iy,ox,oy){pts.push([px,py]);ins.push([ix,iy]);outs.push([ox,oy]);}
+if(mode.selection.index===0){point(0,-v,-u*k,0,u*k,0);point(u,0,0,-v*k,0,v*k);point(0,v,u*k,0,-u*k,0);point(-u,0,0,v*k,0,-v*k);}
+else if(mode.selection.index===1||r===0){point(-u,-v,0,0,0,0);point(u,-v,0,0,0,0);point(u,v,0,0,0,0);point(-u,v,0,0,0,0);}
+else{point(-u+r,-v,-r*k,0,0,0);point(u-r,-v,0,0,r*k,0);point(u,-v+r,0,-r*k,0,0);point(u,v-r,0,0,0,r*k);point(u-r,v,r*k,0,0,0);point(-u+r,v,0,0,-r*k,0);point(-u,v-r,0,r*k,0,0);point(-u,-v+r,0,0,0,-r*k);}
+var ang=a[7]*Math.PI/180,cs=Math.cos(ang),sn=Math.sin(ang);function turn(q){return [q[0]*cs-q[1]*sn,q[0]*sn+q[1]*cs];}for(var i=0;i<pts.length;i++){var q=turn(pts[i]);pts[i]=[q[0]+cx,q[1]+cy];ins[i]=turn(ins[i]);outs[i]=turn(outs[i]);}var s=new Shape();s.vertices=pts;s.inTangents=ins;s.outTangents=outs;s.closed=true;return s;}
+function run(fn){try{var l=layer();app.beginUndoGroup("AEshaper mask");try{fn(l,l.containingComp.time);}finally{app.endUndoGroup();}}catch(e){alert(e.toString());}}
+apply.onClick=function(){run(function(l,t){var a=vals(),s=shape(l,a,t),m=mask(l),fresh=!m;if(!m){m=l.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");m.name="AEshaper Soft Mask";m.maskMode=MaskMode.ADD;}try{var names=["ADBE Mask Shape","ADBE Mask Feather","ADBE Mask Offset","ADBE Mask Opacity"],values=[s,[a[4],a[5]],a[6],a[8]];for(var i=0;i<names.length;i++)if(m.property(names[i]).expressionEnabled)throw Error("Mask has an expression.");for(var i=0;i<names.length;i++)set(m.property(names[i]),values[i],t);m.inverted=inv.value;l.comment=l.comment.replace(/ AEshaperMask\[[^\]]*\]/g,"")+" AEshaperMask["+mode.selection.index+","+a.join(",")+"]";}catch(e){if(fresh)m.remove();throw e;}});};
+read.onClick=function(){try{var l=layer(),m=mask(l);if(!m)throw Error("No AEshaper mask.");var a=/ AEshaperMask\[([^\]]*)\]/.exec(l.comment);if(a){var v=a[1].split(",");mode.selection=Number(v[0]);for(var i=0;i<fields.length;i++)fields[i].text=v[i+1];}var f=m.property("ADBE Mask Feather").value;fx.text=String(f[0]);fy.text=String(f[1]);exp.text=String(m.property("ADBE Mask Offset").value);op.text=String(m.property("ADBE Mask Opacity").value);inv.value=m.inverted;}catch(e){alert(e.toString());}};
+reset.onClick=function(){mode.selection=0;for(var i=0;i<fields.length;i++)fields[i].text=String(defaults[i]);inv.value=false;};
+remove.onClick=function(){run(function(l){var m=mask(l);if(m&&confirm("Remove AEshaper mask and its keyframes?")){m.remove();l.comment=l.comment.replace(/ AEshaperMask\[[^\]]*\]/g,"");}});};
+}
+maskUI();
+
 shell.layout.layout(true);shell.onResizing=shell.onResize=function(){this.layout.resize();};if(shell instanceof Window){shell.center();shell.show();}
 })(this);
