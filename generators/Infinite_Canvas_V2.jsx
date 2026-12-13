@@ -7,7 +7,7 @@ var files=[],photos=[],starts=[],holds=[],dur=0,centers=[[0,0],[3400,-700],[6800
 for(var i=0;i<4;i++){
  var folder=new Folder(root.fsName+"/"+i), f=new File(folder.fsName+"/"+i+"N.mp3");
  if(!f.exists){alert("Missing narration: "+f.fsName);return;}files.push(f);
- var a=folder.getFiles(function(v){return v instanceof File && /^\d+PA\.(jpg|jpeg|png)$/i.test(v.name);});
+ var a=folder.getFiles(function(v){return v instanceof File && /^\d+PA?\.(jpg|jpeg|png)$/i.test(v.name);});
  a.sort(function(a,b){return parseInt(a.name,10)-parseInt(b.name,10);});photos.push(a);
 }
 app.beginUndoGroup("Infinite Canvas V2");
