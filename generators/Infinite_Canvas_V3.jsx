@@ -16,7 +16,7 @@ if(!app.project)app.newProject();
 var audio=[];
 for(var i=0;i<4;i++){var item=app.project.importFile(new ImportOptions(files[i]));if(!item.hasAudio||item.duration<=0)throw Error("Invalid narration "+i);audio.push(item);starts.push(dur);var h=Math.ceil(item.duration*fps)/fps;holds.push(h);dur+=h;}
 var c=app.project.items.addComp("NBP Segment 06 V3 - Scenes 0-3",W,H,1,dur,fps);
-c.bgColor=[.065,.065,.065];c.motionBlur=true;c.shutterAngle=90;
+c.bgColor=[.065,.065,.065];c.motionBlur=true;c.shutterAngle=180;
 c.layers.addSolid(c.bgColor,"Background",W,H,1,dur);
 var world=c.layers.addNull();world.name="WORLD_CTRL";
 var wt=world.property("ADBE Transform Group");wt.property("ADBE Anchor Point").setValue([0,0]);wt.property("ADBE Position").setValue([0,0]);
@@ -80,8 +80,8 @@ for(var i=0;i<4;i++){
  var p=particle("Reform particle "+j,x,y+420,12);p.inPoint=at;p.outPoint=end;travel(p,[x,y+420],[px,y],at,d,130);
  var ring=circle("Reform orbit "+j,px,y,115,white,5,at+d,span*.12);ring.inPoint=at+d;
  var lab=txt(labels[j],px,y+195,34,white);fade(lab,at+d);
- pulse(p,at+d,span*.12);travel(p,[px,y],[x,y+420],t+span*.72,span*.23,100);opacity(p,t+span*.95,100);opacity(p,t+span,0);}
- dp.setValueAtTime(t+span*.15,[x,y+420]);lastPoint=[x,y+420];drawEnd=t+span*.95;
+ pulse(p,at+d,span*.12);travel(p,[px,y],[x,y+420],t+span*.72,span*.23,100);opacity(p,t+span*.95,100);opacity(p,t+span*.95+Math.min(1/fps,span*.02),0);p.outPoint=t+span*.95+Math.min(1/fps,span*.02);}
+ dp.setValueAtTime(t+span*.15,[x,y+420]);opacity(dot,0,100);opacity(dot,t+span*.12,100);opacity(dot,t+span*.18,0);opacity(dot,t+span*.95,0);opacity(dot,t+span*.95+Math.min(1/fps,span*.02),100);lastPoint=null;drawEnd=t+span*.95;
  }
  if(i===1){
  drawing=false;
@@ -97,7 +97,7 @@ for(var i=0;i<4;i++){
  travel(dot,[x,y+420],[sx,sy],at,hit-at,150);
  var ds=dot.property("ADBE Transform Group").property("ADBE Scale");
  ds.setValueAtTime(at,[100,100]);ds.setValueAtTime(hit,[155,55]);ds.setValueAtTime(emerge,[65,155]);ds.setValueAtTime(finish,[100,100]);
- opacity(dot,0,100);opacity(dot,hit,100);opacity(dot,emerge,0);
+ opacity(dot,hit,100);opacity(dot,emerge,0);
  var symbol=[rect("Item outline",-80,-140,160,280,white,6,0,0),circle("Prohibition ring",0,0,225,red,13,0,0),line("Prohibition slash",[[-160,-160],[160,160]],red,13,0,0,false)];
  for(var j=0;j<symbol.length;j++){var l=symbol[j],p=l.property("ADBE Transform Group");p.property("ADBE Position").setValue([sx,sy]);l.inPoint=emerge;var sc=p.property("ADBE Scale");sc.setValueAtTime(emerge,[3,3]);sc.setValueAtTime(emerge+(finish-emerge)*.55,[112,112]);sc.setValueAtTime(emerge+(finish-emerge)*.8,[94,94]);sc.setValueAtTime(finish,[100,100]);}
  dp.setValueAtTime(finish,[sx+225,sy]);opacity(dot,finish,0);opacity(dot,finish+span*.04,100);
@@ -139,7 +139,14 @@ for(var i=0;i<4;i++){
  function fraction(u){var f=Math.max(0,Math.min(60,u*60)),j=Math.floor(f);return 100*(lengths[j]+(j<60?(lengths[j+1]-lengths[j])*(f-j):0))/total;}
  var lag=Math.min(.12,tr*.15),count=Math.max(2,Math.ceil((tr+lag)*fps));
  for(var q=0;q<=count;q++){var dt=(tr+lag)*q/count;head.setValueAtTime(stop+dt,fraction(smooth(Math.min(1,dt/tr))));tail.setValueAtTime(stop+dt,fraction(smooth(Math.max(0,Math.min(1,(dt-lag)/tr)))));}
- trail.inPoint=stop;trail.outPoint=Math.min(dur,end+lag);
+ trail.enabled=false;
+ for(var seg=0;seg<12;seg++){
+ var weight=(seg+1)/12, piece=line("Comet gradient "+i+" / "+seg,route,white,1+3*weight,stop,tr,false);
+ var tm=piece.property("ADBE Root Vectors Group").property(1).property("ADBE Vectors Group").property("ADBE Vector Filter - Trim"), pe=tm.property("ADBE Vector Trim End"),ps=tm.property("ADBE Vector Trim Start");
+ for(var q=0;q<=count;q++){var dt=(tr+lag)*q/count, hi=fraction(smooth(Math.min(1,dt/tr))),lo=fraction(smooth(Math.max(0,Math.min(1,(dt-lag)/tr))));ps.setValueAtTime(stop+dt,lo+(hi-lo)*seg/12);pe.setValueAtTime(stop+dt,lo+(hi-lo)*(seg+1)/12);}
+ piece.property("ADBE Transform Group").property("ADBE Opacity").setValue(100*weight*weight);
+ piece.inPoint=stop;piece.outPoint=Math.min(dur,end+lag);
+ }
  var steps=Math.max(2,Math.ceil(tr*fps));for(var k=1;k<=steps;k++){var u=k/steps,e=smooth(u),xx=x+(nx-x)*e,yy=y+(ny-y)*e+arc*Math.sin(Math.PI*e)*(i===2?Math.cos(Math.PI*e):1);camera(stop+tr*u,xx,yy,1-.25*Math.sin(Math.PI*u));dp.setValueAtTime(stop+tr*u,[xx,yy+420]);}}
 }
 dot.moveToBeginning();c.openInViewer();
