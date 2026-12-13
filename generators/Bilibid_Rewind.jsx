@@ -4,12 +4,18 @@ var folder=Folder.selectDialog("Select intro manila folder (1.jpeg to 15.jpeg)")
 if(!folder)return;
 var audioFile=File.openDialog("Select voiceover audio (Cancel to skip)");
 var duration=9, factor=1;
-var files=[],missing=[];
-for(var i=1;i<=15;i++){
+var selection=prompt("Photo numbers in rewind order (comma separated):","1,3,5,6,9,12,15");
+if(selection===null)return;
+var parts=selection.split(","), ids=[], files=[],missing=[];
+for(var q=0;q<parts.length;q++){
+ var i=Number(parts[q]);
+ if(i<1||i>15||i!==Math.floor(i)||(q>0&&i<=ids[q-1])){alert("Use ascending unique photo numbers from 1 to 15.");return;}
+ ids.push(i);
  var f=new File(folder.fsName+"/"+i+".jpeg");
  if(!f.exists)f=new File(folder.fsName+"/"+i+".jpg");
  if(f.exists)files.push(f);else missing.push(i);
 }
+if(ids.length<2||ids[0]!==1||ids[ids.length-1]!==15){alert("Include photo 1 first and photo 15 last.");return;}
 if(missing.length){alert("Missing numbered photos: "+missing.join(", "));return;}
 app.beginUndoGroup("Bilibid Rewind");
 try{
@@ -27,22 +33,28 @@ if(!isFinite(duration)||duration<1||duration>600){alert("Enter a duration betwee
 duration=Math.round(duration*30)/30;
 factor=duration/12;
 var c=app.project.items.addComp("Bilibid Rewind",2880,1080,1,duration,30);
-c.bgColor=[0.07,0.05,0.04];c.motionBlur=true;c.shutterAngle=180;
+c.bgColor=[0.07,0.05,0.04];c.motionBlur=true;c.shutterAngle=60;
 c.layers.addSolid(c.bgColor,"Background",2880,1080,1,duration);
-var step=1900;
-// Center-crossing times: fast middle sequence, progressively slower ending.
-var times=[1.5,1.85,2.2,2.55,2.9,3.25,3.6,3.95,4.4,4.9,5.45,6.1,6.85,7.65,8.5];
+var step=1900, count=files.length;
+var holdInput=prompt("Final photo hold in seconds:",String(Math.min(3,duration*0.3)));
+if(holdInput===null)return;
+var finalHold=Number(holdInput);
+if(!isFinite(finalHold)||finalHold<=0||finalHold>=duration){alert("Final hold must be greater than zero and shorter than composition.");return;}
+var arrival=duration-finalHold, segments=[], cursor=0, totalWeight=0;
+for(var n=0;n<count-1;n++)totalWeight+=1+n*0.16;
+for(var n=0;n<count-1;n++){
+ var span=arrival*(1+n*0.16)/totalWeight;
+ var hold=span*(n===0?0.78:0.60);
+ segments.push({start:cursor,move:cursor+hold,end:cursor+span});
+ cursor+=span;
+}
 function travel(t){
- t=t/factor;
- if(t<=times[0])return 0;
- if(t>=times[14])return 14*step;
- for(var n=0;n<14;n++)if(t<=times[n+1]){
- var u=(t-times[n])/(times[n+1]-times[n]);
- if(n===0)u=u*u*(2-u);
- if(n===13)u=1-Math.pow(1-u,2);
- return (n+u)*step;
+ for(var n=0;n<segments.length;n++){
+ var seg=segments[n];
+ if(t<=seg.move)return n*step;
+ if(t<seg.end){var u=(t-seg.move)/(seg.end-seg.move);return (n+u*u*(3-2*u))*step;}
  }
- return 14*step;
+ return (count-1)*step;
 }
 function txt(s,size,y,col){
  var l=c.layers.addText(s),p=l.property("Source Text"),d=p.value;
@@ -51,20 +63,24 @@ function txt(s,size,y,col){
  p.setValue(d);l.property("Position").setValue([1440,y]);return l;
 }
 function fade(l,a,b){var p=l.property("Opacity");p.setValueAtTime(a*factor,0);p.setValueAtTime(b*factor,100);}
-for(var j=0;j<15;j++){
+for(var j=0;j<count;j++){
  var item=app.project.importFile(new ImportOptions(files[j]));
- var l=c.layers.add(item);l.name=(j+1)+". "+files[j].name;l.motionBlur=true;
+ var l=c.layers.add(item);l.name=ids[j]+". "+files[j].name;l.motionBlur=true;
  var sc=Math.min(1750/item.width,710/item.height)*100;
  l.property("Scale").setValue([sc,sc]);
  var pos=l.property("Position");
- for(var k=0;k<=Math.ceil(255*factor);k++){var t=k/30;pos.setValueAtTime(t,[1440+j*step-travel(t),420]);}
+ for(var k=0;k<=Math.ceil(arrival*30);k++){var t=k/30;pos.setValueAtTime(t,[1440+j*step-travel(t),420]);}
  pos.setValueAtTime(duration,[1440+j*step-travel(duration),420]);
 }
-var opening=txt("NEW BILIBID PRISON",46,960,[0.92,0.85,0.74]);
-opening.property("Opacity").setValueAtTime(1.2*factor,100);
-opening.property("Opacity").setValueAtTime(1.5*factor,0);
-var year=txt("1892",84,850,[0.89,0.78,0.62]);year.name="1892 (optional)";fade(year,8.5,9.1);year.enabled=false;
-var sub=txt("SPANISH COLONIAL PERIOD",60,960,[0.92,0.85,0.74]);fade(sub,8.5,9.2);
+// Suggested labels; edit in AE to match verified dates of source photos.
+var labels={1:"PRESENT DAY",2:"MODERN MANILA",3:"MODERN MANILA",4:"POSTWAR ERA",5:"POSTWAR ERA",6:"WORLD WAR II",7:"COMMONWEALTH PERIOD",8:"COMMONWEALTH PERIOD",9:"AMERICAN COLONIAL PERIOD",10:"AMERICAN COLONIAL PERIOD",11:"AMERICAN COLONIAL PERIOD",12:"AMERICAN COLONIAL PERIOD",13:"SPANISH COLONIAL PERIOD",14:"SPANISH COLONIAL PERIOD",15:"SPANISH COLONIAL PERIOD"};
+for(var j=0;j<count;j++){
+ var label=txt(labels[ids[j]],60,960,[0.92,0.85,0.74]);
+ label.name="Era - "+ids[j]+" - "+labels[ids[j]];
+ label.inPoint=j===0?0:segments[j-1].move+(segments[j-1].end-segments[j-1].move)/2;
+ label.outPoint=j===count-1?duration:segments[j].move+(segments[j].end-segments[j].move)/2;
+}
+var year=txt("1892",84,850,[0.89,0.78,0.62]);year.name="1892 (optional)";year.inPoint=arrival;year.enabled=false;
 var ruler=c.layers.addShape();ruler.name="Timeline ruler";var root=ruler.property("ADBE Root Vectors Group");
 for(var n=0;n<75;n++){
  var g=root.addProperty("ADBE Vector Group"),v=g.property("ADBE Vectors Group");
