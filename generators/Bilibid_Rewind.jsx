@@ -2,12 +2,8 @@
 (function(){
 var folder=Folder.selectDialog("Select intro manila folder (1.jpeg to 15.jpeg)");
 if(!folder)return;
-var input=prompt("Composition duration in seconds:","9");
-if(input===null)return;
-var duration=Number(input);
-if(!isFinite(duration)||duration<1||duration>600){alert("Enter a duration between 1 and 600 seconds.");return;}
-duration=Math.round(duration*30)/30;
-var factor=duration/12;
+var audioFile=File.openDialog("Select voiceover audio (Cancel to skip)");
+var duration=9, factor=1;
 var files=[],missing=[];
 for(var i=1;i<=15;i++){
  var f=new File(folder.fsName+"/"+i+".jpeg");
@@ -18,6 +14,18 @@ if(missing.length){alert("Missing numbered photos: "+missing.join(", "));return;
 app.beginUndoGroup("Bilibid Rewind");
 try{
 if(!app.project)app.newProject();
+var audioItem=null;
+if(audioFile){
+ audioItem=app.project.importFile(new ImportOptions(audioFile));
+ if(!audioItem.hasAudio){alert("Selected file has no audio.");return;}
+}
+var defaultDuration=audioItem?String(Math.ceil(audioItem.duration*30)/30):"9";
+var input=prompt("Composition duration in seconds (audio duration suggested if selected):",defaultDuration);
+if(input===null)return;
+duration=Number(input);
+if(!isFinite(duration)||duration<1||duration>600){alert("Enter a duration between 1 and 600 seconds.");return;}
+duration=Math.round(duration*30)/30;
+factor=duration/12;
 var c=app.project.items.addComp("Bilibid Rewind",2880,1080,1,duration,30);
 c.bgColor=[0.07,0.05,0.04];c.motionBlur=true;c.shutterAngle=180;
 c.layers.addSolid(c.bgColor,"Background",2880,1080,1,duration);
@@ -68,6 +76,14 @@ for(var n=0;n<75;n++){
  stroke.property("ADBE Vector Stroke Width").setValue(2);
 }
 ruler.property("Position").setValue([1440,885]);
+if(audioItem){
+ var audioLayer=c.layers.add(audioItem);
+ audioLayer.name="Voiceover - "+audioItem.name;
+ audioLayer.startTime=0;
+ audioLayer.inPoint=0;
+ audioLayer.outPoint=Math.min(duration,audioItem.duration);
+ audioLayer.moveToEnd();
+}
 c.openInViewer();
 }catch(e){alert(e.toString());}finally{app.endUndoGroup();}
 })();
