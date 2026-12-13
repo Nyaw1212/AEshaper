@@ -1,7 +1,7 @@
 #target aftereffects
 (function(){
 var root=Folder.selectDialog("Select Segment_06");if(!root)return;
-var W=2880,H=1080,fps=30,white=[.94,.94,.94],muted=[.55,.55,.55],red=[.9,.25,.25];
+var W=1920,H=1080,fps=30,white=[.94,.94,.94],muted=[.55,.55,.55],red=[.9,.25,.25];
 var titles=["INSTITUTIONAL REFORMS","PDL TRANSFERS","COUNTER-CONTRABAND","GREYHOUND OPERATIONS"];
 var files=[],photos=[],starts=[],holds=[],dur=0,centers=[[0,0],[3400,-700],[6800,500],[10200,-400]];
 for(var i=0;i<4;i++){
@@ -47,20 +47,25 @@ for(var i=0;i<4;i++){
  var x=centers[i][0],y=centers[i][1],t=starts[i],end=t+holds[i],tr=i<3?Math.min(1.6,holds[i]*.25):0,stop=end-tr,span=Math.max(.01,stop-t),draw=Math.min(.8,span*.25);
  var al=c.layers.add(audio[i]);al.startTime=t;al.inPoint=t;al.outPoint=t+audio[i].duration;al.moveToEnd();
  camera(t,x,y,1);camera(stop,x,y,1);dp.setValueAtTime(t,[x,y+420]);dp.setValueAtTime(stop,[x,y+420]);
- var title=txt(titles[i],x,y-390,85,white);fade(title,t);
- var sx=photos[i].length?x-700:x,sy=y;
+ var title=txt(titles[i],x,y-390,68,white);fade(title,t);
+ var sx=photos[i].length?x-450:x,sy=y;
  if(i===0){circle("Reform orbit",sx,sy,190,white,6,t,draw);line("Reform progress",[[sx-100,sy],[sx-20,sy+80],[sx+120,sy-90]],white,10,t+draw,draw,false);fade(txt("DISCIPLINE  /  MANAGEMENT  /  SECURITY",x,y+300,40,muted),t);}
  if(i===1){line("Symbolic transfer arrow",[[sx-400,sy+150],[sx-180,sy+150],[sx-180,sy-40],[sx+350,sy-40],[sx+220,sy-160],[sx+350,sy-40],[sx+220,sy+80]],white,9,t,draw*2,false);fade(txt("DECONGESTION INITIATIVES",sx,sy+300,40,white),t);}
  if(i===2){rect("Item outline",sx-80,sy-140,160,280,white,6,t,draw);circle("Prohibition ring",sx,sy,225,red,13,t+draw,draw);line("Prohibition slash",[[sx-160,sy-160],[sx+160,sy+160]],red,13,t+draw*2,draw,false);}
- if(i===3){circle("Inspection lens",sx-50,sy-50,165,white,10,t,draw);line("Inspection handle",[[sx+70,sy+70],[sx+260,sy+260]],white,18,t+draw,draw,false);fade(txt("AUTHORIZED SECURITY INSPECTIONS",sx,sy+340,36,muted),t);}
+ if(i===3){circle("Inspection lens",sx-50,sy-50,165,white,10,t,draw);line("Inspection handle",[[sx+70,sy+70],[sx+260,sy+260]],white,18,t+draw,draw,false);fade(txt("AUTHORIZED SECURITY INSPECTIONS",sx,sy+340,28,muted),t);}
  var n=photos[i].length;
  for(var j=0;j<n;j++){
- var item=app.project.importFile(new ImportOptions(photos[i][j])),l=c.layers.add(item);parent(l,x+650,y+20);
- var sc=Math.min(1180/item.width,650/item.height)*100;l.property("ADBE Transform Group").property("ADBE Scale").setValue([sc,sc]);
+ var item=app.project.importFile(new ImportOptions(photos[i][j])),l=c.layers.add(item);parent(l,x+450,y+20);
+ var sc=Math.min(850/item.width,620/item.height)*100;l.property("ADBE Transform Group").property("ADBE Scale").setValue([sc,sc]);
  var a=t+span*.12+j*span*.88/n,b=t+span*.12+(j+1)*span*.88/n, f=Math.min(.35,(b-a)*.25);
  l.inPoint=a;l.outPoint=j===n-1?end:b;opacity(l,a,0);opacity(l,a+f,100);if(j<n-1){opacity(l,b-f,100);opacity(l,b,0);}
  }
- if(i<3){var nx=centers[i+1][0],ny=centers[i+1][1];line("Travel route "+i,[[x,y+420],[nx,ny+420]],muted,4,stop,tr,false);
+ if(i<3){var nx=centers[i+1][0],ny=centers[i+1][1];var trail=line("Travel route "+i,[[x,y+420],[nx,ny+420]],white,4,stop,tr,false);
+ var trim=trail.property("ADBE Root Vectors Group").property(1).property("ADBE Vectors Group").property("ADBE Vector Filter - Trim");
+ var head=trim.property("ADBE Vector Trim End"),tail=trim.property("ADBE Vector Trim Start");
+ var lag=Math.min(.42,tr*.4), count=Math.max(2,Math.ceil((tr+lag)*fps));
+ for(var q=0;q<=count;q++){var dt=(tr+lag)*q/count;head.setValueAtTime(stop+dt,100*smooth(Math.min(1,dt/tr)));tail.setValueAtTime(stop+dt,100*smooth(Math.max(0,Math.min(1,(dt-lag)/tr))));}
+ trail.inPoint=stop;trail.outPoint=Math.min(dur,end+lag);
  var steps=Math.max(2,Math.ceil(tr*fps));for(var k=1;k<=steps;k++){var u=k/steps,e=smooth(u),xx=x+(nx-x)*e,yy=y+(ny-y)*e;camera(stop+tr*u,xx,yy,1-.25*Math.sin(Math.PI*u));dp.setValueAtTime(stop+tr*u,[xx,yy+420]);}}
 }
 dot.moveToBeginning();c.openInViewer();
