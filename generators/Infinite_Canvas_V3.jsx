@@ -92,9 +92,17 @@ for(var i=0;i<4;i++){
  fade(txt("DECONGESTION INITIATIVES",sx,sy+230,34,white),t+span*.25);
  }
  if(i===2){
- rect("Item outline",sx-80,sy-140,160,280,white,6,t,draw);
- circle("Prohibition ring",sx,sy,225,red,13,t+draw,draw);
- line("Prohibition slash",[[sx-160,sy-160],[sx+160,sy+160]],red,13,t+draw*2,draw,false);
+ drawing=false;
+ var at=t+span*.12, hit=t+span*.29, emerge=t+span*.32, finish=t+span*.58;
+ travel(dot,[x,y+420],[sx,sy],at,hit-at,150);
+ var ds=dot.property("ADBE Transform Group").property("ADBE Scale");
+ ds.setValueAtTime(at,[100,100]);ds.setValueAtTime(hit,[155,55]);ds.setValueAtTime(emerge,[65,155]);ds.setValueAtTime(finish,[100,100]);
+ opacity(dot,0,100);opacity(dot,hit,100);opacity(dot,emerge,0);
+ var symbol=[rect("Item outline",-80,-140,160,280,white,6,0,0),circle("Prohibition ring",0,0,225,red,13,0,0),line("Prohibition slash",[[-160,-160],[160,160]],red,13,0,0,false)];
+ for(var j=0;j<symbol.length;j++){var l=symbol[j],p=l.property("ADBE Transform Group");p.property("ADBE Position").setValue([sx,sy]);l.inPoint=emerge;var sc=p.property("ADBE Scale");sc.setValueAtTime(emerge,[3,3]);sc.setValueAtTime(emerge+(finish-emerge)*.55,[112,112]);sc.setValueAtTime(emerge+(finish-emerge)*.8,[94,94]);sc.setValueAtTime(finish,[100,100]);}
+ dp.setValueAtTime(finish,[sx+225,sy]);opacity(dot,finish,0);opacity(dot,finish+span*.04,100);
+ travel(dot,[sx+225,sy],[x,y+420],finish+span*.04,span*.22,100);
+ drawEnd=t+span*.9;lastPoint=[x,y+420];
  }
  if(i===3){
  drawing=false;
@@ -122,13 +130,17 @@ for(var i=0;i<4;i++){
  var a=t+span*.40+j*span*.60/n,b=t+span*.40+(j+1)*span*.60/n, f=Math.min(.35,(b-a)*.25);
  l.inPoint=a;l.outPoint=j===n-1?end:b;opacity(l,a,0);opacity(l,a+f,100);if(j<n-1){opacity(l,b-f,100);opacity(l,b,0);}
  }
- if(i<3){var nx=centers[i+1][0],ny=centers[i+1][1];var trail=line("Travel route "+i,[[x,y+420],[nx,ny+420]],white,4,stop,tr,false);
+ if(i<3){var nx=centers[i+1][0],ny=centers[i+1][1];var route=[],arc=i===0?420:(i===1?0:-380);
+ for(var q=0;q<=60;q++){var u=q/60;route.push([x+(nx-x)*u,y+420+(ny-y)*u+arc*Math.sin(Math.PI*u)*(i===2?Math.cos(Math.PI*u):1)]);}
+ var trail=line("Travel route "+i,route,white,4,stop,tr,false);
  var trim=trail.property("ADBE Root Vectors Group").property(1).property("ADBE Vectors Group").property("ADBE Vector Filter - Trim");
  var head=trim.property("ADBE Vector Trim End"),tail=trim.property("ADBE Vector Trim Start");
- var lag=Math.min(.12,tr*.15), count=Math.max(2,Math.ceil((tr+lag)*fps));
- for(var q=0;q<=count;q++){var dt=(tr+lag)*q/count;head.setValueAtTime(stop+dt,100*smooth(Math.min(1,dt/tr)));tail.setValueAtTime(stop+dt,100*smooth(Math.max(0,Math.min(1,(dt-lag)/tr))));}
+ var lengths=[0],total=0;for(var q=1;q<route.length;q++){var dx=route[q][0]-route[q-1][0],dy=route[q][1]-route[q-1][1];total+=Math.sqrt(dx*dx+dy*dy);lengths.push(total);}
+ function fraction(u){var f=Math.max(0,Math.min(60,u*60)),j=Math.floor(f);return 100*(lengths[j]+(j<60?(lengths[j+1]-lengths[j])*(f-j):0))/total;}
+ var lag=Math.min(.12,tr*.15),count=Math.max(2,Math.ceil((tr+lag)*fps));
+ for(var q=0;q<=count;q++){var dt=(tr+lag)*q/count;head.setValueAtTime(stop+dt,fraction(smooth(Math.min(1,dt/tr))));tail.setValueAtTime(stop+dt,fraction(smooth(Math.max(0,Math.min(1,(dt-lag)/tr)))));}
  trail.inPoint=stop;trail.outPoint=Math.min(dur,end+lag);
- var steps=Math.max(2,Math.ceil(tr*fps));for(var k=1;k<=steps;k++){var u=k/steps,e=smooth(u),xx=x+(nx-x)*e,yy=y+(ny-y)*e;camera(stop+tr*u,xx,yy,1-.25*Math.sin(Math.PI*u));dp.setValueAtTime(stop+tr*u,[xx,yy+420]);}}
+ var steps=Math.max(2,Math.ceil(tr*fps));for(var k=1;k<=steps;k++){var u=k/steps,e=smooth(u),xx=x+(nx-x)*e,yy=y+(ny-y)*e+arc*Math.sin(Math.PI*e)*(i===2?Math.cos(Math.PI*e):1);camera(stop+tr*u,xx,yy,1-.25*Math.sin(Math.PI*u));dp.setValueAtTime(stop+tr*u,[xx,yy+420]);}}
 }
 dot.moveToBeginning();c.openInViewer();
 }catch(e){alert(e.toString()+" at line "+e.line);}finally{app.endUndoGroup();}
