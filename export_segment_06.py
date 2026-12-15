@@ -7,6 +7,7 @@ DEFAULT = Path.home() / "Desktop" / "nccw AVP" / "AI VOICE" / "SEG 6" / "Segment
 p = argparse.ArgumentParser()
 p.add_argument("--assets", type=Path, default=DEFAULT)
 p.add_argument("--fps", type=int, default=24)
+p.add_argument("--scene", type=int, choices=range(13))
 args = p.parse_args()
 assets = args.assets.resolve()
 if not assets.is_dir(): sys.exit(f"Asset folder not found: {assets}")
@@ -18,7 +19,7 @@ for i in range(13):
     matches = [f for f in files if int(f.parent.name)==i and f.stem.lower()==f"{i}n" and f.suffix.lower() in {".mp3",".wav",".m4a",".ogg"}]
     if len(matches)!=1: sys.exit(f"Expected exactly one narration in scene {i}, found {len(matches)}")
     narr.append(matches[0])
-out = assets / "Segment_06_Final.mp4"
+out = assets / ("Segment_06_Final.mp4" if args.scene is None else f"Segment_06_Scene_{args.scene:02d}.mp4")
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     browser = pw.chromium.launch(channel="msedge", headless=True, args=["--allow-file-access-from-files"])
     page = browser.new_page(viewport={"width":1920,"height":1080}, device_scale_factor=1)
@@ -33,7 +34,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     video = Path(tmp)/"video.mp4"
     cmd=[ffmpeg,"-y","-loglevel","error","-f","image2pipe","-vcodec","png","-framerate",str(args.fps),"-i","-","-an","-c:v","libx264","-preset","fast","-crf","18","-pix_fmt","yuv420p",str(video)]
     enc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-    count=math.ceil(info["total"]*args.fps)
+    first=0 if args.scene is None else math.ceil(info["starts"][args.scene]*args.fps)
+    end=math.ceil((info["total"] if args.scene is None or args.scene==12 else info["starts"][args.scene+1])*args.fps)
+    count=end-first
     try:
         for n in range(count):
             data=page.evaluate("""async time => {
@@ -42,15 +45,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 if(Math.abs(v.currentTime-target)>.001){await new Promise((ok,no)=>{let timer=setTimeout(()=>no(Error('Video seek timeout')),10000);v.addEventListener('seeked',()=>{clearTimeout(timer);ok()},{once:true});v.currentTime=target})}}
               draw(time);g.save();g.fillStyle='#101010'; /* canvas only; no browser controls */ g.restore();
               return c.toDataURL('image/png').split(',')[1];
-            }""",n/args.fps)
+            }""",(first+n)/args.fps)
             enc.stdin.write(base64.b64decode(data))
-            if n%args.fps==0: print(f"Rendering {n/args.fps:.0f}/{info['total']:.1f}s",flush=True)
+            if n%args.fps==0: print(f"Rendering {n/args.fps:.0f}/{count/args.fps:.1f}s",flush=True)
     finally:
         enc.stdin.close()
         status=enc.wait()
     if status: sys.exit("Video encoding failed.")
     browser.close()
     cmd=[ffmpeg,"-y","-loglevel","error","-i",str(video)]
+    if args.scene is not None:
+        cmd += ["-i",str(narr[args.scene]),"-map","0:v","-map","1:a","-af","apad","-c:v","copy","-c:a","aac","-b:a","320k","-t",str(count/args.fps),"-movflags","+faststart",str(out)]
+        subprocess.run(cmd,check=True)
+        print(f"Export complete: {out}")
+        sys.exit(0)
     for f in narr: cmd += ["-i",str(f)]
     filters=[]
     for i,start in enumerate(info["starts"]):
