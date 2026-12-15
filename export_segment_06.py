@@ -1,5 +1,5 @@
 from pathlib import Path
-import argparse, base64, math, shutil, subprocess, sys, tempfile
+import argparse, base64, math, shutil, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
@@ -8,11 +8,15 @@ p = argparse.ArgumentParser()
 p.add_argument("--assets", type=Path, default=DEFAULT)
 p.add_argument("--fps", type=int, default=24)
 p.add_argument("--scene", type=int, choices=range(13))
+p.add_argument("--cpu", action="store_true")
 args = p.parse_args()
 assets = args.assets.resolve()
 if not assets.is_dir(): sys.exit(f"Asset folder not found: {assets}")
 ffmpeg = shutil.which("ffmpeg")
 if not ffmpeg: sys.exit("Install FFmpeg and add it to PATH.")
+gpu = not args.cpu and subprocess.run([ffmpeg,"-hide_banner","-loglevel","error","-f","lavfi","-i","color=size=1920x1080:rate=24","-frames:v","1","-c:v","h264_nvenc","-f","null","-"],capture_output=True).returncode == 0
+codec = ["-c:v","h264_nvenc","-preset","p5","-tune","hq","-rc","vbr","-cq","18","-b:v","0"] if gpu else ["-c:v","libx264","-preset","fast","-crf","18"]
+print("Encoder:", "NVIDIA NVENC" if gpu else "CPU libx264", flush=True)
 files = sorted(f for f in assets.rglob("*") if f.is_file() and f.parent.name.isdigit() and 0 <= int(f.parent.name) <= 12 and f.suffix.lower() in {".mp3",".wav",".m4a",".ogg",".jpg",".jpeg",".png",".webp",".mp4",".mov",".m4v",".webm"})
 narr = []
 for i in range(13):
@@ -32,11 +36,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     print(info, flush=True)
     page.evaluate("async () => {stop(); await document.fonts.ready; syncVideo=()=>{};}")
     video = Path(tmp)/"video.mp4"
-    cmd=[ffmpeg,"-y","-loglevel","error","-f","image2pipe","-vcodec","png","-framerate",str(args.fps),"-i","-","-an","-c:v","libx264","-preset","fast","-crf","18","-pix_fmt","yuv420p",str(video)]
+    cmd=[ffmpeg,"-y","-loglevel","error","-f","rawvideo","-pixel_format","rgba","-video_size","1920x1080","-framerate",str(args.fps),"-i","-","-an",*codec,"-pix_fmt","yuv420p",str(video)]
     enc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
     first=0 if args.scene is None else math.ceil(info["starts"][args.scene]*args.fps)
     end=math.ceil((info["total"] if args.scene is None or args.scene==12 else info["starts"][args.scene+1])*args.fps)
     count=end-first
+    started=time.monotonic()
     try:
         for n in range(count):
             data=page.evaluate("""async time => {
@@ -44,10 +49,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
               if(chosen?.m.video){let v=chosen.m.el,target=Math.min(Math.max(0,v.duration-.05),chosen.local);
                 if(Math.abs(v.currentTime-target)>.001){await new Promise((ok,no)=>{let timer=setTimeout(()=>no(Error('Video seek timeout')),10000);v.addEventListener('seeked',()=>{clearTimeout(timer);ok()},{once:true});v.currentTime=target})}}
               draw(time);g.save();g.fillStyle='#101010'; /* canvas only; no browser controls */ g.restore();
-              return c.toDataURL('image/png').split(',')[1];
+              const pixels=g.getImageData(0,0,c.width,c.height).data;
+              let chunks=[]; for(let j=0;j<pixels.length;j+=32768) chunks.push(String.fromCharCode(...pixels.subarray(j,j+32768)));
+              return btoa(chunks.join(''));
             }""",(first+n)/args.fps)
             enc.stdin.write(base64.b64decode(data))
-            if n%args.fps==0: print(f"Rendering {n/args.fps:.0f}/{count/args.fps:.1f}s",flush=True)
+            if n%args.fps==0 or n==count-1:
+                rate=(n+1)/max(.001,time.monotonic()-started)
+                print(f"Rendering {(n+1)/count:.1%} | {rate:.1f} FPS | ETA {(count-n-1)/rate:.0f}s",flush=True)
     finally:
         enc.stdin.close()
         status=enc.wait()
