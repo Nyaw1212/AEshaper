@@ -27,20 +27,20 @@ function text(s,x,y,size=36,col=white,max=600){g.font="700 "+size+"px Montserrat
 function wrap(s,x,y,size,max,col=white){g.font="700 "+size+"px Montserrat, Arial";let rows=[],r="";for(let w of s.split(" ")){let n=r?r+" "+w:w;if(g.measureText(n).width>max&&r){rows.push(r);r=w}else r=n}if(r)rows.push(r);rows.forEach((r,j)=>text(r,x,y+(j-(rows.length-1)/2)*size*1.18,size,col,max))}
 function trace(points,p,col=white,w=5){let lens=[],total=0;for(let j=1;j<points.length;j++){let d=Math.hypot(points[j][0]-points[j-1][0],points[j][1]-points[j-1][1]);lens.push(d);total+=d}let left=total*clamp(p),out=[points[0]];for(let j=0;j<lens.length&&left>0;j++){let q=Math.min(1,left/lens[j]);out.push([mix(points[j][0],points[j+1][0],q),mix(points[j][1],points[j+1][1],q)]);left-=lens[j]}line(out,col,w);return out[out.length-1]}
 function orbit(x,y,r,p){let pts=Array.from({length:65},(_,j)=>[x+r*Math.cos(j*Math.PI/32-Math.PI/2),y+r*Math.sin(j*Math.PI/32-Math.PI/2)]);return trace(pts,p,white,5)}
-function icon(i,u){let a=ease(u*4),p=ease((u-.12)*3);g.save();g.globalAlpha*=a;let z=.8+.2*a+.07*Math.sin(Math.PI*clamp(u*3));g.scale(z,z);
+function icon(i,u){let a=ease(u*4),p=ease((u-.12)*3);g.save();g.globalAlpha*=a;let z=i===0?1:.8+.2*a+.07*Math.sin(Math.PI*clamp(u*3));g.scale(z,z);
 switch(i){
 case 0: {
 let names=["DISCIPLINE","MANAGEMENT","SECURITY"];
 for(let j=0;j<3;j++){
-let x=(j-1)*170,split=ease((u-.16)/.16),q=clamp((u-.32-j*.025)/.35),join=ease((u-.82)/.15);
-if(u<.16)continue;
-let px=mix(0,x,split),py=mix(0,-65,split);
-if(u>=.32){let tip=orbit(x,0,65,q);px=tip[0];py=tip[1]}
-if(u>=.82){px=mix(px,0,join);py=mix(py,0,join)}
+let x=(j-1)*170,split=ease((u-.075)/.25),q=clamp((u-.34)/.32),join=ease((u-.84)/.13);
+if(u<.075)continue;
+function branch(p){let h=ease((p-.075)/.25);return [x*h,260*(1-h)-45*Math.sin(Math.PI*h)]}
+let pt=branch(u),px=mix(pt[0],0,join),py=mix(pt[1],0,join);
+if(u<.325){for(let k=12;k>0;k--){let v=branch(Math.max(.075,u-k*.005));g.save();g.globalAlpha*=.35*(1-k/13);dot(v[0],v[1],2+4*(1-k/13),white);g.restore()}}
+if(q>0)orbit(x,0,65,q);
 g.save();g.globalAlpha*=1-join;dot(px,py,8,white);g.restore();
-g.save();g.globalAlpha*=ease((u-.67-j*.025)/.10);text(names[j],x,105,20,white,160);g.restore();
+g.save();g.globalAlpha*=ease((u-.66)/.12);text(names[j],x,105,20,white,160);g.restore();
 }
-
 break;}
 case 1:{let q=ease((u-.13)/.22),r=ease((u-.24)/.22);let a=trace([[-260,-105],[-90,-105],[-90,105],[-260,105],[-260,-105]],q),b=trace([[90,-105],[260,-105],[260,105],[90,105],[90,-105]],r);if(q>0&&q<1)dot(a[0],a[1],7,white);if(r>0&&r<1)dot(b[0],b[1],7,white);for(let j=0;j<6;j++){let p=ease((u-.43-j*.035)/.27),x=mix(-220,130,p)+(j%2)*50,y=-65+Math.floor(j/2)*65-38*Math.sin(Math.PI*p);if(u>.22){for(let k=5;k>0;k--){let h=clamp(p-k*.025);g.save();g.globalAlpha*=.15*(1-k/6);dot(mix(-220,130,h)+(j%2)*50,-65+Math.floor(j/2)*65-38*Math.sin(Math.PI*h),5,white);g.restore()}dot(x,y,10,white)}}break;}
 case 2:rect(-55,-100,110,200);ring(0,0,175,"#e0e0e0",12);line([[-125,-125],[125,125]],"#e0e0e0",12);break;
@@ -65,7 +65,7 @@ function syncVideo(i,u){let chosen=mediaAt(i,u),v=chosen?.m.video?chosen.m.el:nu
 function draw(time){let i=indexAt(time),local=time-starts[i],tr=i<12?Math.min(1.6,dur[i]*.25):0,hold=dur[i]-tr,u=clamp(local/Math.max(.01,hold)),v=tr?clamp((local-hold)/tr):0,e=ease(v);let bg=g.createRadialGradient(960,380,0,960,540,1200);bg.addColorStop(0,"#202020");bg.addColorStop(1,"#090909");g.fillStyle=bg;g.fillRect(0,0,W,H);
 g.globalAlpha=.14;for(let j=0;j<7;j++){let pts=[];for(let x=0;x<=W;x+=24)pts.push([x,940+j*12+22*Math.sin(x*.004-time*.7+j*.25)]);line(pts,gold,2)}g.globalAlpha=1;
 if(v>0){sceneDraw(i,1,-e*2100,-Math.sin(Math.PI*e)*120,1-.14*Math.sin(Math.PI*e));sceneDraw(i+1,Math.max(.12,e*.2),(1-e)*2100,Math.sin(Math.PI*e)*120,1-.14*Math.sin(Math.PI*e))}else sceneDraw(i,u);
-function route(p){p=clamp(p);if(v>0){let h=ease(p);return [mix(340,1580,h),955-180*Math.sin(Math.PI*h)]}if(i<2){let has=media[i].some(m=>m.ready),ix=has?(i%2===1?340:1580):960;if(p<.16){let h=ease(p/.16);return [mix(960,ix,h),mix(955,510,h)-90*Math.sin(Math.PI*h)]}if(p<(i===0?.97:.75))return [ix,510];let h=ease((p-(i===0?.97:.75))/(i===0?.03:.25));return [mix(ix,960,h),mix(510,955,h)-75*Math.sin(Math.PI*h)]}return [960+Math.sin(p*Math.PI*2)*65,955]}let phase=v>0?v:u,head=route(phase),hide=i<2&&v===0&&u>=.16&&u<(i===0?.97:.75);if(!hide){g.save();g.shadowColor="#ffffff";g.shadowBlur=12;for(let j=25;j>=0;j--){let q=j/26,pt=route(phase-q*.085);g.globalAlpha=(1-q)**2;dot(pt[0],pt[1],2+7*(1-q),white)}g.globalAlpha=1;dot(head[0],head[1],10,white);g.restore()}text(String(i).padStart(2,"0")+" / 12",110,1015,24,gold,180);$("seek").value=time;$("scene").value=i;$("clock").textContent=time.toFixed(1)+" / "+total.toFixed(1)+" s";syncVideo(i,u)}
+function route(p){p=clamp(p);if(v>0){let h=ease(p);return [mix(340,1580,h),955-180*Math.sin(Math.PI*h)]}if(i<2){let has=media[i].some(m=>m.ready),ix=has?(i%2===1?340:1580):960;if(i===0&&p<.075){let h=ease(p/.075);return [mix(960,ix,h),mix(955,770,h)]}if(p<.16){let h=ease(p/.16);return [mix(960,ix,h),mix(955,510,h)-90*Math.sin(Math.PI*h)]}if(p<(i===0?.97:.75))return [ix,510];let h=ease((p-(i===0?.97:.75))/(i===0?.03:.25));return [mix(ix,960,h),mix(510,955,h)-75*Math.sin(Math.PI*h)]}return [960+Math.sin(p*Math.PI*2)*65,955]}let phase=v>0?v:u,head=route(phase),hide=i<2&&v===0&&u>=(i===0?.075:.16)&&u<(i===0?.97:.75);if(!hide){g.save();g.shadowColor="#ffffff";g.shadowBlur=12;for(let j=25;j>=0;j--){let q=j/26,pt=route(phase-q*.085);g.globalAlpha=(1-q)**2;dot(pt[0],pt[1],2+7*(1-q),white)}g.globalAlpha=1;dot(head[0],head[1],10,white);g.restore()}text(String(i).padStart(2,"0")+" / 12",110,1015,24,gold,180);$("seek").value=time;$("scene").value=i;$("clock").textContent=time.toFixed(1)+" / "+total.toFixed(1)+" s";syncVideo(i,u)}
 function syncAudio(force=false){let i=indexAt(t),a=audio[i];if(activeAudio!==i){audio.forEach(b=>b&&b.pause());activeAudio=i;force=true}if(a&&a.readyState>0){if(force||Math.abs(a.currentTime-(t-starts[i]))>.3)a.currentTime=clamp(t-starts[i],0,Math.max(0,a.duration-.01));if(playing)a.play().catch(()=>{})}}
 function seek(v){t=clamp(v,0,total);syncAudio(true);draw(t)}
 $("play").onclick=()=>{if(playing){stop();return}if(t>=total)t=0;playing=true;last=performance.now();$("play").textContent="Pause";syncAudio(true)};
