@@ -154,10 +154,10 @@ g.restore();
 function kubol(a){g.save();g.globalAlpha*=a;line([[-95,75],[-95,-65],[95,-65],[95,75],[-95,75]],white,3);line([[-110,-65],[-80,-100],[80,-100],[110,-65],[-110,-65]],white,3);for(let j=-3;j<=3;j++)line([[j*25,-60],[j*25,75]],white,1.8);line([[-95,-10],[95,-10]],white,2);g.restore()}
 function comet(pos,t,tail=.65){let h=pos(t);for(let k=90;k>0;k--){let a=pos(Math.max(0,t-k*tail/90)),b=pos(Math.max(0,t-(k-1)*tail/90)),w=1-k/91;if(Math.hypot(a[0]-b[0],a[1]-b[1])<.001)continue;g.save();g.globalAlpha=w*w*.9;g.shadowColor=white;g.shadowBlur=7*w;line([a,b],white,.3+8*w**1.5);g.restore()}g.save();g.shadowColor=white;g.shadowBlur=14;dot(h[0],h[1],4.2,white);g.restore()}
 function shieldArrival(t){
-let nodes=[[0,790,270],[.8,790,270],[2.9,-350,-350],[3.2,-1000,-210],[3.46,-292,-422],[3.74,-632,102],[4.04,-1232,-365],[4.42,158,-840]];
+let nodes=[[0,790,270],[.8,790,270],[2.65,1540,-210],[3.2,1698,-210],[3.46,1610,-422],[3.74,2210,102],[4.04,2550,-365],[4.42,1450,-840]];
 // Destination camera locks before contact; all bounces use screen coordinates.
-let ox=1242,oy=430;
-function pos(t){for(let j=0;j<nodes.length-1;j++){let a=nodes[j],b=nodes[j+1];if(t<=b[0]){let p=clamp((t-a[0])/(b[0]-a[0]));if(j<2)p=ease(p);return [mix(a[1],b[1],p),mix(a[2],b[2],p)]}}return nodes.at(-1).slice(1)}
+let ox=-1600,oy=430;
+function pos(t){for(let j=0;j<nodes.length-1;j++){let a=nodes[j],b=nodes[j+1];if(t<=b[0]){let p=clamp((t-a[0])/(b[0]-a[0]));if(j===1)p=p*p;else if(j===0)p=ease(p);return [mix(a[1],b[1],p),mix(a[2],b[2],p)]}}return nodes.at(-1).slice(1)}
 let f=ease((t-.8)/2.1),x=ox*f,y=oy*f;
 g.save();g.translate(x*2,y*2);approved(4,1);g.restore();
 g.save();g.translate((x-ox)*2,(y-oy)*2);approved(5,0,false,t-3.2);g.restore();
