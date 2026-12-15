@@ -99,7 +99,7 @@ function R(x,y,r,a=1,c=white,w=2,p=1){if(r<=0||p<=0)return;g.save();g.globalAlph
 function T(s,x,y,z,a=1,max=900){g.save();g.globalAlpha*=a;text(s,x,y,z,white,max);g.restore()}
 function B(x,y,z=1,a=1){g.save();g.translate(x,y);g.scale(z,z);L([[-51,46],[-51,-29],[0,-65],[51,-29],[51,46],[-51,46]],a);L([[-15,46],[-15,5],[15,5],[15,46]],a);for(let j=-1;j<=1;j++){let k=j*28;L([[k-7,-24],[k+7,-24],[k+7,-6],[k-7,-6],[k-7,-24]],a)}g.restore()}
 function photo(i,u,a){let ch=mediaAt(i,u);if(!ch||a<=0)return;let m=ch.m,el=m.el,w=m.video?el.videoWidth:el.naturalWidth,h=m.video?el.videoHeight:el.naturalHeight;if(!w||!h)return;let x=i%2===1?640:320,z=Math.min(570/w,390/h);g.save();g.globalAlpha=a;g.beginPath();g.rect(x-285,65,570*a,410);g.clip();g.drawImage(el,x-w*z/2,270-h*z/2,w*z,h*z);g.restore()}
-function transfer(r,a=1){let ox=M(260,76,r),dx=M(700,264,r),y=M(270,247,r),z=M(1.65,1,r),cx=M(480,170,r);B(ox,y,z,a);B(dx,y,z,a);T("PDL TRANSFERS",cx,M(90,120,r),M(36,29,r),a);T("ORIGIN",ox,y+71*z,M(21,15,r),a);T("DESTINATION",dx,y+71*z,M(21,15,r),a)}
+function transfer(r,a=1){let ox=M(260,76,r),dx=M(700,264,r),y=M(270,247,r),z=M(1.65,1,r),cx=M(480,170,r);B(ox,y,z,a);B(dx,y,z,a);T("PDL TRANSFERS",cx,M(90,120,r),M(36,29,r),a);T("ORIGIN - NBP",ox,y+71*z,M(21,15,r),a);T("DESTINATION - OPPF",dx,y+71*z,M(21,15,r),a)}
 if(i===0){
 let q=E((u-.59)/.30),f=E((u-.76)/.24),fx=1600*(f+.13*Math.sin(2*Math.PI*f)),fy=-850*E(f);
 g.save();g.translate(-fx,-fy);
